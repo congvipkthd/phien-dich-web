@@ -11,6 +11,10 @@ packs = {'translate': {}, 'voice-vi': {
     'voice-ende': {'ende-model.onnx': f'{S}/{S}/model.int8.onnx', 'ende-tokens.txt': f'{S}/{S}/tokens.txt'}}
 for p in ('vien', 'envi', 'deen', 'ende'):
     packs['translate'].update({f'{p}.model': f'mt/model.{p}.intgemm.alphas.bin', f'{p}.lex': f'mt/lex.50.50.{p}.s2t.bin', f'{p}.vocab': f'mt/vocab.{p}.spm'})
+# Hai máy chạy wasm đi cùng mô hình, để service worker cài thật nhanh.
+wasm = pathlib.Path(__file__).parent.resolve() / 'vendor'
+packs['translate']['engine.wasm'] = wasm / 'bergamot.wasm'
+packs['voice-vi']['speech.wasm'] = packs['voice-ende']['speech.wasm'] = wasm / 'ort-wasm-simd-threaded.wasm'
 def part(job):
     raw = job
     z = gzip.compress(raw, 6, mtime=0)

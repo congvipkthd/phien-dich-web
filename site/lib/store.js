@@ -65,14 +65,18 @@ export async function download(wanted, onProgress, signal) {
   const saved = await savedKeys();
   const done = await progress();
   onProgress(done);
-  const queue = wanted.flatMap(pack => partsOf(pack).filter(p => !saved.has(key(p))).map(part => ({ pack, part })));
+  // Một phần có thể thuộc nhiều gói (máy nhận giọng nói) nhưng chỉ tải một lần.
+  const queue = [];
+  for (const part of new Map(wanted.flatMap(partsOf).map(p => [key(p), p])).values()) {
+    if (!saved.has(key(part))) queue.push({ part, owners: packs.filter(k => partsOf(k).some(p => p.url === part.url)) });
+  }
   let failure;
   async function work() {
     while (queue.length && !failure && !signal.aborted) {
-      const { pack, part } = queue.shift();
+      const { part, owners } = queue.shift();
       for (let attempt = 0; ; attempt++) {
         try {
-          const data = await fetchPart(part, n => { done[pack] += n; onProgress(done); }, signal);
+          const data = await fetchPart(part, n => { for (const k of owners) done[k] += n; onProgress(done); }, signal);
           try {
             await cache.put(key(part), new Response(data, { headers: { 'content-type': 'application/octet-stream' } }));
           } catch (error) {

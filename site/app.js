@@ -21,6 +21,7 @@ let [from, to] = (p => (p?.length === 2 && LANGS[p[0]] && LANGS[p[1]] && p[0] !=
 let output = '', entry = null, job = 0, typing;
 let have = null; // số byte đã tải của từng gói
 let mic = { state: 'idle' };
+let shellSaved = false, shellFailed = false; // app đã lưu đủ tệp để mở khi mất mạng chưa
 const complete = pack => have !== null && have[pack] === store.sizeOf(pack);
 
 // ---------- Hiển thị ----------
@@ -73,7 +74,8 @@ function renderMics() {
 
 function renderNeed() {
   const missing = have && store.packs.filter(p => !complete(p));
-  $('need-data').hidden = !missing?.length;
+  $('need-data').hidden = !missing?.length && !shellFailed;
+  if (shellFailed && !missing?.length) $('need-data').textContent = 'App chưa lưu xong để dùng khi mất mạng. Chạm để hoàn tất.';
   if (missing?.length) {
     $('need-data').textContent = complete('translate')
       ? 'Chưa tải xong phần nghe giọng nói. Chạm để tải.'
@@ -313,7 +315,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 let askInstall = isIOS && !installed;
-let loading = null, lock = null, shellSaved = false;
+let loading = null, lock = null;
 const mb = n => `${Math.round(n / 1e6)} MB`;
 
 async function keepAwake() {
@@ -363,11 +365,13 @@ $('start').addEventListener('click', async () => {
       have = { ...bytes };
       if (performance.now() - last > 200) { last = performance.now(); renderPacks(); }
     }, mine.signal);
+    renderPacks();
     if (!mine.signal.aborted) await saveShell();
   } catch (error) {
     console.error(error);
     $('setup-error').textContent = error.storage
       ? 'Máy không đủ chỗ trống để lưu. Hãy dọn bớt bộ nhớ (cần khoảng 300 MB) rồi tải tiếp.'
+      : error.stuck ? 'Dữ liệu đã tải xong nhưng app chưa lưu xong. Hãy đóng hẳn app (vuốt lên từ danh sách app), rồi mở lại khi có mạng.'
       : navigator.onLine ? 'Tải bị gián đoạn. Chạm nút để tải tiếp.' : 'Đang không có mạng. Hãy bật Wi-Fi rồi tải tiếp.';
     $('setup-error').hidden = false;
   }
@@ -378,11 +382,38 @@ $('start').addEventListener('click', async () => {
 });
 
 // Phần giao diện cũng phải được lưu xong thì mới mở được app khi mất mạng.
-async function saveShell() {
-  if (shellSaved) return;
-  await navigator.serviceWorker.register('sw.js');
-  await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(no, 60000, new Error('Chưa lưu xong app')))]);
-  shellSaved = true;
+let saving = null;
+function saveShell() {
+  saving ??= installShell().then(() => { shellSaved = true; shellFailed = false; render(); renderPacks(); })
+    .catch(error => { saving = null; shellFailed = true; render(); throw error; });
+  return saving;
+}
+const within = (ms, job) => Promise.race([job, new Promise((_, no) => setTimeout(no, ms, new Error('Quá thời gian chờ')))]);
+
+/** Yêu cầu service worker lưu đủ tệp của app. Trả về mã phiên bản. */
+async function prepare(worker) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await within(30000 * attempt, new Promise((resolve, reject) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data));
+        worker.postMessage('prepare', [port2]);
+      }));
+    } catch (error) {
+      if (attempt === 3 || !navigator.onLine) throw error;
+    }
+  }
+}
+async function installShell() {
+  const sw = navigator.serviceWorker;
+  let reg = await sw.getRegistration();
+  if (!reg?.active) {
+    // Chờ một chút: tải lại trang ngay khi đang đăng ký làm Safari kẹt đến khi đóng app.
+    await new Promise(done => setTimeout(done, 1000));
+    sw.register('sw.js').catch(console.error);
+    reg = await within(15000, sw.ready).catch(error => { throw Object.assign(error, { stuck: true }); });
+  }
+  $('version').textContent = `Bản ${await prepare(reg.active)}.`;
 }
 
 let sure = false;
@@ -399,21 +430,26 @@ render();
 if (!('caches' in window) || !('serviceWorker' in navigator)) {
   fail('Trình duyệt này không lưu được dữ liệu để dùng khi mất mạng. Hãy mở app bằng Safari, không dùng chế độ duyệt web riêng tư.');
 } else {
-  navigator.serviceWorker.register('sw.js').then(reg => {
-    const offer = () => { if (reg.waiting && navigator.serviceWorker.controller) $('update').hidden = false; };
-    offer();
-    reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', offer));
+  const offer = async reg => {
+    const next = reg.waiting;
+    if (!next || !navigator.serviceWorker.controller) return;
+    await prepare(next);
+    if (reg.waiting !== next) return;
+    $('update').hidden = false;
     $('update').onclick = () => {
       navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
-      reg.waiting?.postMessage('update');
+      next.postMessage('update');
     };
+  };
+  saveShell().then(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    reg.addEventListener('updatefound', () => {
+      reg.installing?.addEventListener('statechange', () => offer(reg).catch(console.error));
+    });
+    offer(reg).catch(console.error);
+    if (navigator.onLine) reg.update().catch(() => {});
   }).catch(console.error);
-  caches.keys().then(names => { $('version').textContent = `Bản ${names.find(n => n.startsWith('phien-dich-app-'))?.slice(15) ?? 'mới'}.`; }).catch(() => {});
   refresh().then(async () => {
-    const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
-    shellSaved = !!reg?.active;
-    if (!shellSaved) navigator.serviceWorker.ready.then(() => { shellSaved = true; renderPacks(); });
-    renderPacks();
     if (!store.packs.every(complete)) openSetup();
     await store.prune().catch(() => {});
   });

@@ -9,6 +9,7 @@ let ready;
 async function start(pack) {
   const files = {};
   for (const name of filesIn(pack)) files[name] = await readFile(pack, name);
+  ort.env.wasm.wasmBinary = files['speech.wasm'].buffer;
   return (pack === 'voice-vi' ? createVietnamese : createEuropean)(ort, files, { executionProviders: ['wasm'] });
 }
 

@@ -5,7 +5,7 @@ const src = fs.readFileSync(new URL('../site/vendor/bergamot-translator.js', imp
 globalThis.self = globalThis; globalThis.importScripts = () => {}; globalThis.location = { href: '' };
 const proc = globalThis.process; const load = vm.runInThisContext(`(function(process){${src};return loadBergamot})`)(undefined);
 const read = f => new Uint8Array(fs.readFileSync(f));
-const t = await createTranslator(load, read(new URL('../site/vendor/bergamot.wasm', import.meta.url)).buffer, async id => ({ model: read(`${dl}/mt/model.${id}.intgemm.alphas.bin`), lex: read(`${dl}/mt/lex.50.50.${id}.s2t.bin`), vocab: read(`${dl}/mt/vocab.${id}.spm`) }));
+const t = await createTranslator(load, read(new URL('../tools/vendor/bergamot.wasm', import.meta.url)).buffer, async id => ({ model: read(`${dl}/mt/model.${id}.intgemm.alphas.bin`), lex: read(`${dl}/mt/lex.50.50.${id}.s2t.bin`), vocab: read(`${dl}/mt/vocab.${id}.spm`) }));
 const S = {
   vi: ['Xin chào, bạn có khỏe không?', 'Tôi muốn đặt bàn cho bốn người lúc bảy giờ tối.', 'Nhà vệ sinh ở đâu?', 'Tôi bị đau bụng từ hôm qua và cần gặp bác sĩ', 'cái này giá bao nhiêu tiền', 'Cảm ơn', 'Tôi bị dị ứng với đậu phộng.', 'Dòng một.\n\n123\nDòng hai 😀'],
   en: ['Hello, how are you?', 'Where is the nearest train station?', 'I have an appointment at the immigration office tomorrow at nine.', 'Thank you', 'Can you help me, please? I lost my passport.'],

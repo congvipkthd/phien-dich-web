@@ -155,6 +155,17 @@ export default {
      "raw": 810073
     }
    ]
+  },
+  "engine.wasm": {
+   "size": 4960506,
+   "parts": [
+    {
+     "url": "models/b87e773e114ff6c3db88.bin",
+     "size": 1784700,
+     "sha256": "b87e773e114ff6c3db88db1047acc2be4bcf42efd20355c82d0ce5bedc869110",
+     "raw": 4960506
+    }
+   ]
   }
  },
  "voice-vi": {
@@ -225,6 +236,17 @@ export default {
      "raw": 25847
     }
    ]
+  },
+  "speech.wasm": {
+   "size": 14848852,
+   "parts": [
+    {
+     "url": "models/17e746f4c90832d49e32.bin",
+     "size": 3809536,
+     "sha256": "17e746f4c90832d49e32414b03dea19c23ef1162be8dc27dcaa996abfec89772",
+     "raw": 14848852
+    }
+   ]
   }
  },
  "voice-ende": {
@@ -289,6 +311,17 @@ export default {
      "size": 11779,
      "sha256": "23d45cd7177a4d131a47b0346677351487621de7d91dd343786ab54148125022",
      "raw": 24057
+    }
+   ]
+  },
+  "speech.wasm": {
+   "size": 14848852,
+   "parts": [
+    {
+     "url": "models/17e746f4c90832d49e32.bin",
+     "size": 3809536,
+     "sha256": "17e746f4c90832d49e32414b03dea19c23ef1162be8dc27dcaa996abfec89772",
+     "raw": 14848852
     }
    ]
   }
