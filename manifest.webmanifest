@@ -1,0 +1,10 @@
+{
+  "name": "Phiên Dịch", "short_name": "Phiên Dịch", "lang": "vi",
+  "description": "Dịch Anh, Đức, Việt bằng chữ và giọng nói, không cần mạng.",
+  "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f2f4f3", "theme_color": "#f2f4f3",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
