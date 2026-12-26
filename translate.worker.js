@@ -9,7 +9,7 @@ async function start() {
     return res;
   };
   const code = await (await get('bergamot-translator.js')).text();
-  const wasm = await (await get('bergamot.wasm')).arrayBuffer();
+  const wasm = (await readFile('translate', 'engine.wasm')).buffer;
   // Tệp gốc của Mozilla là script thường, không phải module.
   const load = new Function(`${code}\nreturn loadBergamot;`)();
   return createTranslator(load, wasm, async id => ({
